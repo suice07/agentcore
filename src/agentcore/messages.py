@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+
+
+@dataclass
+class ToolCall:
+    id: str
+    name: str
+    args: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class Usage:
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0
+    cost: float = 0.0
+
+
+@dataclass
+class Message:
+    role: str
+    content: str = ""
+    tool_calls: List[ToolCall] = field(default_factory=list)
+    tool_call_id: Optional[str] = None
+    name: Optional[str] = None
+    usage: Optional[Usage] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+    created_at: datetime = field(default_factory=datetime.utcnow)
+
+    def text(self) -> str:
+        return self.content or ""
+
+
+def system(content: str) -> Message:
+    return Message(role="system", content=content)
+
+
+def user(content: str) -> Message:
+    return Message(role="user", content=content)
+
+
+def assistant(content: str = "", tool_calls: Optional[List[ToolCall]] = None) -> Message:
+    return Message(role="assistant", content=content, tool_calls=tool_calls or [])
+
+
+def tool_result(tool_call_id: str, name: str, content: str, is_error: bool = False) -> Message:
+    return Message(
+        role="tool",
+        content=content,
+        tool_call_id=tool_call_id,
+        name=name,
+        metadata={"is_error": is_error},
+    )
+
