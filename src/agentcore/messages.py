@@ -19,6 +19,14 @@ class Usage:
     total_tokens: int = 0
     cost: float = 0.0
 
+    def add(self, other: Optional["Usage"]) -> None:
+        if other is None:
+            return
+        self.input_tokens += other.input_tokens
+        self.output_tokens += other.output_tokens
+        self.total_tokens += other.total_tokens
+        self.cost += other.cost
+
 
 @dataclass
 class Message:
@@ -55,4 +63,3 @@ def tool_result(tool_call_id: str, name: str, content: str, is_error: bool = Fal
         name=name,
         metadata={"is_error": is_error},
     )
-

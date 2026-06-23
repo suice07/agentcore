@@ -31,6 +31,8 @@ class Tool(Protocol):
     description: str
     schema: Dict[str, Any]
     capability: str
+    concurrency_safe: bool
+    interrupt_behavior: str
 
     def execute(self, args: Dict[str, Any]) -> ToolOutput:
         ...
@@ -46,6 +48,8 @@ class BaseTool:
     name = "tool"
     description = ""
     capability = "unknown"
+    concurrency_safe = False
+    interrupt_behavior = "continue"
     schema: Dict[str, Any] = {"type": "object", "properties": {}}
 
     def spec(self) -> ToolSpec:

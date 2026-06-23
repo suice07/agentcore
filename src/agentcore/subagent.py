@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from threading import Thread
+from threading import Event as ThreadEvent, Thread
 from typing import Any, Dict, List, Optional
 
 from .agent import Agent
@@ -82,14 +82,20 @@ class SubAgentTool(BaseTool):
         if self.task_runtime is None:
             raise RuntimeError("background mode requires TaskRuntime")
         task_id = self.task_runtime.next_id("subagent")
+        stop_event = ThreadEvent()
         entry = TaskEntry(task_id, "subagent", args.get("description") or args["task"])
+        entry.cancel = stop_event.set
         self.task_runtime.register(entry)
 
         def worker() -> None:
             try:
                 result = self._run(args["agent"], args["task"])
+                if stop_event.is_set():
+                    return
                 self.task_runtime.complete(task_id, result=result)
             except BaseException as exc:
+                if stop_event.is_set():
+                    return
                 self.task_runtime.complete(task_id, error=str(exc))
 
         Thread(target=worker, daemon=True).start()
@@ -101,4 +107,3 @@ class SubAgentTool(BaseTool):
             raise ValueError(f"unknown subagent: {agent_name}")
         agent = Agent(cfg.model, cfg.system_prompt, cfg.tools, max_turns=cfg.max_turns)
         return agent.prompt(task).content
-

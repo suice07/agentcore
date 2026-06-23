@@ -42,6 +42,7 @@ class WorkspaceTool(BaseTool):
 class ReadTool(WorkspaceTool):
     name = "read"
     capability = "read"
+    concurrency_safe = True
     description = "Read a file or list a directory inside the workspace."
     schema = {
         "type": "object",
@@ -168,6 +169,7 @@ class EditTool(WorkspaceTool):
 class BashTool(WorkspaceTool):
     name = "bash"
     capability = "exec"
+    interrupt_behavior = "cancel"
     description = "Execute a shell command in the workspace."
     schema = {
         "type": "object",
