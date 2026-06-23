@@ -26,9 +26,9 @@ The project is meant to be easy to read, embed, and extend: a minimal agent loop
 ## Quick Start
 
 ```bash
-cd /Users/auier/code/agentcore
+git clone https://github.com/suice07/agentcore.git
+cd agentcore
 PYTHONPATH=src python3 examples/single.py
-PYTHONPATH=src python3 -m unittest discover -s tests
 ```
 
 ## Minimal Example
@@ -61,7 +61,7 @@ model = OpenAIChatModel("gpt-4o-mini")
 agent = Agent(model, tools=[ReadTool(".")])
 ```
 
-`OpenAIChatModel` reads `OPENAI_API_KEY` by default. You can also pass `base_url` for an internal gateway or a custom `transport(payload, headers)` for tests.
+`OpenAIChatModel` reads `OPENAI_API_KEY` by default. You can also pass `base_url` for an internal gateway or a custom `transport(payload, headers)` for local stubs and proxies.
 
 For the Responses API, use `OpenAIResponsesModel` with the same constructor style:
 
@@ -119,7 +119,6 @@ Still simplified compared with the Go project:
 ## Development
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -m unittest discover -s tests
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 examples/single.py
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 examples/subagents.py
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 examples/async_and_session.py
