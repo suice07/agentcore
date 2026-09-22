@@ -1,9 +1,9 @@
-from .agent import Agent
+from .agent import Agent, AgentAborted
 from .async_agent import AsyncAgent
 from .builtin_tools import BashTool, EditTool, FileReadState, ReadTool, WriteTool
 from .context import SummaryContextManager, TrimContextManager
 from .events import Event
-from .messages import Message, ToolCall, Usage, assistant, system, tool_result, user
+from .messages import Message, StreamDelta, ToolCall, Usage, assistant, system, tool_result, user
 from .models import AnthropicMessagesModel, ChatModel, GeminiGenerateModel, MockModel, OpenAIChatModel, OpenAIResponsesModel
 from .permission import GateDecision, GateRequest, PermissionEngine
 from .session import FileSessionStore
@@ -14,6 +14,7 @@ from .tracing import TraceRecorder
 
 __all__ = [
     "Agent",
+    "AgentAborted",
     "AsyncAgent",
     "BashTool",
     "BaseTool",
@@ -35,6 +36,7 @@ __all__ = [
     "SubAgentConfig",
     "SubAgentTool",
     "SummaryContextManager",
+    "StreamDelta",
     "TaskEntry",
     "TaskRuntime",
     "ToolCall",

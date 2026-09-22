@@ -51,6 +51,26 @@ class AsyncAgent:
     def subscribe(self, listener):
         return self.agent.subscribe(listener)
 
+    def steer(self, message):
+        self.agent.steer(message)
+
+    def follow_up(self, message):
+        self.agent.follow_up(message)
+
+    def inject(self, message) -> str:
+        return self.agent.inject(message)
+
+    def abort(self) -> bool:
+        return self.agent.abort()
+
+    async def wait_for_idle(self, timeout: Optional[float] = None) -> bool:
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, self.agent.wait_for_idle, timeout)
+
+    async def continue_run(self) -> Message:
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, self.agent.continue_run)
+
     async def prompt(self, text: str) -> Message:
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, self.agent.prompt, text)

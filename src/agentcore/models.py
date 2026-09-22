@@ -5,7 +5,7 @@ import os
 import urllib.request
 from typing import Callable, Dict, Iterable, Iterator, List, Optional, Protocol, Sequence, Union
 
-from .messages import Message, ToolCall, Usage
+from .messages import Message, StreamDelta, ToolCall, Usage
 from .tools import ToolSpec
 
 
@@ -105,7 +105,7 @@ class OpenAIChatModel:
             ),
         )
 
-    def stream(self, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> Iterator[str]:
+    def stream(self, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> Iterator[Union[str, StreamDelta]]:
         payload = {
             "model": self.model,
             "messages": [message_to_openai(m) for m in messages],
@@ -123,9 +123,18 @@ class OpenAIChatModel:
             data = parse_stream_event(event)
             if not data:
                 continue
-            delta = (((data.get("choices") or [{}])[0]).get("delta") or {}).get("content")
-            if delta:
-                yield delta
+            delta = ((data.get("choices") or [{}])[0]).get("delta") or {}
+            content = delta.get("content")
+            if content:
+                yield content
+            for raw_call in delta.get("tool_calls") or []:
+                fn = raw_call.get("function") or {}
+                yield StreamDelta(
+                    tool_call_index=int(raw_call.get("index") or 0),
+                    tool_call_id=raw_call.get("id"),
+                    tool_call_name=fn.get("name"),
+                    tool_call_arguments=fn.get("arguments") or "",
+                )
 
     def _http_transport(self, payload: Dict, headers: Dict[str, str]) -> Dict:
         req = urllib.request.Request(
@@ -185,8 +194,12 @@ class OpenAIResponsesModel(OpenAIChatModel):
             ),
         )
 
-    def stream(self, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> Iterator[str]:
+    def stream(self, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> Iterator[Union[str, StreamDelta]]:
         payload = {"model": self.model, "input": [message_to_responses(m) for m in messages], "stream": True}
+        if self.temperature is not None:
+            payload["temperature"] = self.temperature
+        if self.max_tokens is not None:
+            payload["max_output_tokens"] = self.max_tokens
         if tools:
             payload["tools"] = [tool_to_responses(t) for t in tools]
         headers = {"Content-Type": "application/json"}
@@ -194,8 +207,42 @@ class OpenAIResponsesModel(OpenAIChatModel):
             headers["Authorization"] = f"Bearer {self.api_key}"
         for event in self._http_stream_endpoint(payload, headers, self.endpoint):
             data = parse_stream_event(event)
-            if data and data.get("type") == "response.output_text.delta" and data.get("delta"):
+            if not data:
+                continue
+            event_type = data.get("type")
+            if event_type == "response.output_text.delta" and data.get("delta"):
                 yield data["delta"]
+            elif event_type == "response.output_item.added":
+                item = data.get("item") or {}
+                if item.get("type") == "function_call":
+                    yield StreamDelta(
+                        tool_call_index=int(data.get("output_index") or 0),
+                        tool_call_id=item.get("call_id") or item.get("id"),
+                        tool_call_name=item.get("name"),
+                        tool_call_arguments=item.get("arguments") or "",
+                        tool_call_arguments_replace=True,
+                    )
+            elif event_type == "response.function_call_arguments.delta":
+                yield StreamDelta(
+                    tool_call_index=int(data.get("output_index") or 0),
+                    tool_call_arguments=data.get("delta") or "",
+                )
+            elif event_type == "response.output_item.done":
+                item = data.get("item") or {}
+                if item.get("type") == "function_call":
+                    yield StreamDelta(
+                        tool_call_index=int(data.get("output_index") or 0),
+                        tool_call_id=item.get("call_id") or item.get("id"),
+                        tool_call_name=item.get("name"),
+                        tool_call_arguments=item.get("arguments") or "",
+                        tool_call_arguments_replace=True,
+                    )
+            elif event_type == "response.function_call_arguments.done":
+                yield StreamDelta(
+                    tool_call_index=int(data.get("output_index") or 0),
+                    tool_call_arguments=data.get("arguments") or "",
+                    tool_call_arguments_replace=True,
+                )
 
     def _transport_to_endpoint(self, payload: Dict, headers: Dict[str, str], endpoint: str) -> Dict:
         if self._custom_transport:

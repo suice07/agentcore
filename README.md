@@ -10,7 +10,7 @@ The project is meant to be easy to read, embed, and extend: a minimal agent loop
 - `AsyncAgent`: async facade for `await agent.prompt(...)` and async event iteration.
 - `Message` / `ToolCall`: structured conversation and tool-call primitives.
 - `Event`: lifecycle events for UI, logs, and debugging.
-- Text streaming via `prompt_stream(...)` and `message_update` events for models that expose `stream(...)`.
+- Text streaming via `prompt_stream(...)` and `message_update` events, including streamed tool-call deltas for supported providers.
 - `Tool` ABI: small tool protocol with `execute`, `validate`, and `preview` hooks.
 - Built-in tools: `read`, `write`, `edit`, and `bash`.
 - `FileReadState`: read-before-write/edit protection for existing files.
@@ -22,6 +22,7 @@ The project is meant to be easy to read, embed, and extend: a minimal agent loop
 - `TraceRecorder` and trace hooks for lightweight instrumentation.
 - Provider adapters: `OpenAIChatModel`, `OpenAIResponsesModel`, `AnthropicMessagesModel`, and `GeminiGenerateModel`.
 - `FileSessionStore`: JSONL/JSON persistence for messages and background tasks.
+- Run control: `steer`, `follow_up`, `inject`, `abort`, `continue_run`, and `wait_for_idle`.
 
 ## Quick Start
 
@@ -82,7 +83,7 @@ for chunk in agent.prompt_stream("Write one sentence"):
     print(chunk, end="")
 ```
 
-Streaming currently covers text-only turns. Tool calls still use the normal `prompt(...)` loop.
+When a supported provider streams tool-call deltas, `Agent` aggregates the call, executes the tool, and continues the next streamed turn. Text chunks are yielded as they arrive; tool results are emitted through the normal tool execution events.
 
 ## Async Events
 
@@ -94,6 +95,32 @@ agent = AsyncAgent(MockModel([assistant("done")]))
 async for ev in agent.prompt_events("hello"):
     print(ev.type)
 ```
+
+## Run Control
+
+Call control methods from another thread while `prompt()` is running:
+
+```python
+from agentcore import Agent, AgentAborted
+
+agent = Agent(model)
+# Assume another thread has started agent.prompt("Do the task").
+agent.steer("Check the latest requirements")  # enters the next model turn
+agent.follow_up("Summarize the outcome")  # runs after the current answer
+agent.abort()  # requests cancellation
+agent.wait_for_idle(timeout=10)
+```
+
+`inject(message)` returns `steered_current_run`, `resumed_idle_run`, or `queued`.
+An idle assistant-tail session resumes in a background thread. Inspect `last_error`
+after `wait_for_idle()` if that background run fails. Use `continue_run()` to resume
+existing history and queued input synchronously. `AsyncAgent` exposes the same
+control methods, plus async `wait_for_idle()` and `continue_run()`.
+
+Cancellation is cooperative: it is checked between model calls, streamed chunks,
+and tool calls. A blocking provider request or tool must return before cancellation
+can complete. A cancelled synchronous run raises `AgentAborted`; the final
+`agent_end` event has `summary["aborted"] == True`.
 
 ## Session Persistence
 
@@ -111,7 +138,7 @@ This is a compact runtime, not a full application framework. It deliberately avo
 
 Still simplified compared with the Go project:
 
-- streaming is text-first and does not execute streamed tool-call deltas yet;
+- streamed tool-call delta execution currently covers OpenAI Chat Completions and basic OpenAI Responses function-call events;
 - provider adapters are intentionally minimal and use standard-library HTTP;
 - default summary compression is extractive unless you inject a model-backed summarizer;
 - tool concurrency is opt-in per tool, and cancellation is cooperative for background tasks.
@@ -122,4 +149,5 @@ Still simplified compared with the Go project:
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 examples/single.py
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 examples/subagents.py
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 examples/async_and_session.py
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```

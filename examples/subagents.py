@@ -5,7 +5,7 @@ def main() -> None:
     scout = SubAgentConfig(
         name="scout",
         description="快速探索者",
-        model=MockModel([assistant("scout 发现：目录里有 README、src 和 tests。")]),
+        model=MockModel([assistant("scout 发现：目录里有 README、src 和 examples。")]),
     )
     parent_model = MockModel(
         [

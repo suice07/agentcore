@@ -13,6 +13,16 @@ class ToolCall:
 
 
 @dataclass
+class StreamDelta:
+    content: str = ""
+    tool_call_index: Optional[int] = None
+    tool_call_id: Optional[str] = None
+    tool_call_name: Optional[str] = None
+    tool_call_arguments: str = ""
+    tool_call_arguments_replace: bool = False
+
+
+@dataclass
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
